@@ -112,11 +112,11 @@ class MainActivity : ComponentActivity() {
                             Checkbox(
                                 checked = group.isGroupSelected,
                                 onCheckedChange = { checked ->
-                                    viewModel.toggleGroupSelection(group.date, checked)
+                                    viewModel.toggleGroupSelection(group.month, checked)
                                 }
                             )
                             Text(
-                                text = group.date,
+                                text = group.month,
                                 fontSize = 18.sp,
                                 color = Color.Gray,
                                 modifier = Modifier.padding(start = 8.dp)
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
                                         .padding(2.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable {
-                                            viewModel.toggleImageSelection(group.date, image.uri)
+                                            viewModel.toggleImageSelection(group.month, image.uri)
                                         }
                                 ) {
                                     Image(

@@ -20,7 +20,7 @@ data class ImageItem(
 )
 
 data class ImageGroup(
-    val date: String,
+    val month: String, // Example: "November 2025"
     val images: List<ImageItem>,
     var isGroupSelected: Boolean = false
 )
@@ -30,12 +30,6 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _groupedImages = MutableStateFlow<List<ImageGroup>>(emptyList())
     val groupedImages: StateFlow<List<ImageGroup>> = _groupedImages
-
-    fun getSelectedImages(): List<Uri> {
-        return _groupedImages.value
-            .flatMap { it.images.filter { image -> image.isSelected } }
-            .map { it.uri }
-    }
 
     fun loadImages() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -53,7 +47,8 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 MediaStore.Images.Media.DATE_ADDED
             )
             val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
-            val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+
+            val monthFormat = SimpleDateFormat("MMMM yyyy", Locale.getDefault()) // 🔹 Month grouping
 
             context.contentResolver.query(collection, projection, null, null, sortOrder)?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -63,25 +58,25 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                     val id = cursor.getLong(idColumn)
                     val dateAddedSeconds = cursor.getLong(dateColumn)
                     val dateAddedMillis = dateAddedSeconds * 1000L
-                    val date = dateFormat.format(Date(dateAddedMillis))
+                    val month = monthFormat.format(Date(dateAddedMillis))
 
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                    val item = ImageItem(uri)
-                    val list = imageMap.getOrPut(date) { mutableListOf() }
-                    list.add(item)
+                    val list = imageMap.getOrPut(month) { mutableListOf() }
+                    list.add(ImageItem(uri))
                 }
             }
 
-            val grouped = imageMap.toSortedMap(compareByDescending { it })
-                .map { (date, images) -> ImageGroup(date, images) }
+            val grouped = imageMap
+                .toSortedMap(compareByDescending { it })
+                .map { (month, images) -> ImageGroup(month, images) }
 
             _groupedImages.value = grouped
         }
     }
 
-    fun toggleGroupSelection(date: String, isSelected: Boolean) {
+    fun toggleGroupSelection(month: String, isSelected: Boolean) {
         _groupedImages.value = _groupedImages.value.map { group ->
-            if (group.date == date) {
+            if (group.month == month) {
                 group.copy(
                     isGroupSelected = isSelected,
                     images = group.images.map { it.copy(isSelected = isSelected) }
@@ -90,9 +85,9 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun toggleImageSelection(date: String, uri: Uri) {
+    fun toggleImageSelection(month: String, uri: Uri) {
         _groupedImages.value = _groupedImages.value.map { group ->
-            if (group.date == date) {
+            if (group.month == month) {
                 val updatedImages = group.images.map {
                     if (it.uri == uri) it.copy(isSelected = !it.isSelected) else it
                 }
@@ -100,5 +95,11 @@ class GalleryViewModel(application: Application) : AndroidViewModel(application)
                 group.copy(images = updatedImages, isGroupSelected = allSelected)
             } else group
         }
+    }
+
+    fun getSelectedImages(): List<Uri> {
+        return _groupedImages.value
+            .flatMap { it.images.filter { image -> image.isSelected } }
+            .map { it.uri }
     }
 }
